@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
+import java.util.Locale;
 import model.Carro;
 
 public final class Entrada {
@@ -35,6 +36,22 @@ public final class Entrada {
             throw new IllegalArgumentException("O campo \"" + campo + "\" é obrigatório.");
         }
         return valor.trim();
+    }
+
+    public static String digitos(String valor, String campo, int quantidade) {
+        if (valor == null || !valor.matches("[0-9]{" + quantidade + "}")) {
+            throw new IllegalArgumentException("\"" + campo + "\" deve conter exatamente "
+                    + quantidade + " dígitos numéricos.");
+        }
+        return valor;
+    }
+
+    public static String codigoAlfanumerico(String valor, String campo, int quantidade) {
+        if (valor == null || !valor.matches("[A-Za-z0-9]{" + quantidade + "}")) {
+            throw new IllegalArgumentException("\"" + campo + "\" deve conter exatamente "
+                    + quantidade + " caracteres alfanuméricos, sem espaços.");
+        }
+        return valor.toUpperCase(Locale.ROOT);
     }
 
     public static LocalDate data(String valor, String campo) {

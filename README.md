@@ -34,7 +34,7 @@ Precisa do **JDK 17 ou mais novo** (`java` e `javac` no PATH).
 ### Logins
 
 - **Funcionário:** usuário `adm`, senha `adm`
-- **Cliente:** clique em *Cadastrar* na tela de login. O motorista precisa ter mais de 25 anos e CNH emitida há pelo menos 1 ano e válida até a devolução (regras do Model).
+- **Cliente:** clique em *Cadastrar* na tela de login. O motorista precisa ter mais de 25 anos e CNH válida até a devolução.
 
 ### Dados iniciais
 
@@ -42,12 +42,19 @@ Precisa do **JDK 17 ou mais novo** (`java` e `javac` no PATH).
 - 6 carros (2 de cada grupo) na filial principal
 - Diárias: grupo A R$ 120, B R$ 180, C R$ 260 (tabela `tarifa`)
 
+### Validações importantes
+
+- CPF do cliente e do motorista, CNH e CPF do gerente: somente 11 dígitos; CNPJ: 14 dígitos.
+- O motorista deve ter mais de 25 anos. A emissão da CNH não pode ser futura, e a validade não pode estar vencida; para reservar, ela deve continuar válida até a devolução.
+- Chassi do carro: 17 caracteres alfanuméricos; placa: 7. O estado do carro é obrigatório ao adicionar ou editar.
+- Não é possível colocar em manutenção um carro alugado. Reservas ainda abertas do carro são canceladas, assim como seus contratos.
+
 ## Testes unitários
 
 - **Windows:** `ProjetoEngenhariadeSoftware/testar.bat`
 - **Linux/macOS:** `./ProjetoEngenhariadeSoftware/testar.sh`
 
-Os testes usam sempre um banco SQLite temporário: nunca mexem no banco do Neon. São 38 testes: login e cadastro, edição com campos em branco, regras de CNH, carros e filiais, fluxo completo de reserva (contrato → pagamento → NFS → estoque), upgrade com a tarifa do grupo pedido, carro indisponível e similares, cancelamento, devolução com imposto de 2% e taxa de outra filial, e persistência ao reabrir o banco.
+Os testes usam sempre um banco SQLite temporário: nunca mexem no banco do Neon. São 49 testes: login e cadastro, validações de documentos e datas, carros e filiais, fluxo completo de reserva (contrato → pagamento → NFS → estoque), upgrade com a tarifa do grupo pedido, carro indisponível e similares, cancelamento, devolução com imposto de 2% e taxa de outra filial, e persistência ao reabrir o banco.
 
 ## Tabelas do banco
 
@@ -59,3 +66,4 @@ Os testes usam sempre um banco SQLite temporário: nunca mexem no banco do Neon.
 - Reservas que ficaram abertas há mais de 30 minutos (programa fechado no meio do fluxo) são canceladas automaticamente na próxima execução.
 - Cada execução carrega carros e filiais ao abrir. Se duas pessoas usarem o banco compartilhado ao mesmo tempo, uma só vê as mudanças de frota da outra depois de reabrir o programa.
 - O seguro é considerado compatível (locação nacional) e o banco recebedor impresso na NFS é fixo.
+- A quilometragem prevista precisa deixar o carro abaixo de 10.000 km desde a última revisão; exatamente 10.000 km já o torna indisponível. Assim, pedir 10.000 km pode deixar toda a frota indisponível quando os carros estão no limite da revisão.

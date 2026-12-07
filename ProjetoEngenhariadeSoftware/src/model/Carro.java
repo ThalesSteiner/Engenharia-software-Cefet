@@ -162,6 +162,14 @@ public class Carro {
         if (!reservas.contains(reserva)) reservas.add(reserva);
     }
 
+    public void cancelarReservasAbertas() {
+        for (Reserva reserva : new ArrayList<>(reservas)) {
+            if (reserva.getStatus() == Reserva.Status.ABERTA) {
+                reserva.cancelar();
+            }
+        }
+    }
+
     void liberarReserva(Reserva reserva) { reservas.remove(reserva); }
 
     void setFilial(Filial filial) { this.filial = filial; }

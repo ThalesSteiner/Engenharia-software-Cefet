@@ -46,7 +46,14 @@ class FrotaControllerTest {
         d.ano = "2024";
         d.marca = "Renault";
         d.grupo = "A";
+        d.estado = Carro.Estado.DISPONIVEL.name();
         d.filialCnpj = Fixtures.FILIAL_PRINCIPAL;
+        return d;
+    }
+
+    private DadosCarro alteracaoCarro(String chassi) {
+        DadosCarro d = new DadosCarro();
+        d.estado = frota.buscarCarro(chassi).getEstado().name();
         return d;
     }
 
@@ -61,8 +68,8 @@ class FrotaControllerTest {
 
     @Test
     void adicionarCarroGravaNoBanco() {
-        frota.adicionarCarro(novoCarro("CHASSI-NOVO", "XYZ9A99"));
-        Carro salvo = reabrir().buscarCarro("CHASSI-NOVO");
+        frota.adicionarCarro(novoCarro("9BWZZZ377VT004257", "XYZ9A99"));
+        Carro salvo = reabrir().buscarCarro("9BWZZZ377VT004257");
         assertEquals("Kwid", salvo.getModelo());
         assertEquals(Carro.Estado.DISPONIVEL, salvo.getEstado());
         assertEquals(Fixtures.FILIAL_PRINCIPAL, salvo.getFilial().getCnpj());
@@ -70,19 +77,33 @@ class FrotaControllerTest {
 
     @Test
     void carroPrecisaDeFilialExistenteEGrupoValido() {
-        DadosCarro semFilial = novoCarro("CHASSI-NOVO", "XYZ9A99");
+        DadosCarro semFilial = novoCarro("9BWZZZ377VT004257", "XYZ9A99");
         semFilial.filialCnpj = "00.000.000/0000-00";
         assertThrows(IllegalArgumentException.class, () -> frota.adicionarCarro(semFilial));
 
-        DadosCarro grupoInvalido = novoCarro("CHASSI-NOVO", "XYZ9A99");
+        DadosCarro grupoInvalido = novoCarro("9BWZZZ377VT004257", "XYZ9A99");
         grupoInvalido.grupo = "Z";
         assertThrows(IllegalArgumentException.class, () -> frota.adicionarCarro(grupoInvalido));
         assertEquals(6, frota.listarCarros().size());
     }
 
     @Test
+    void chassiPlacaEEstadoSaoObrigatoriosEDevemTerFormatoValido() {
+        DadosCarro chassiInvalido = novoCarro("9BWZZZ377VT00425", "XYZ9A99");
+        assertThrows(IllegalArgumentException.class, () -> frota.adicionarCarro(chassiInvalido));
+
+        DadosCarro placaInvalida = novoCarro("9BWZZZ377VT004257", "XYZ9A9");
+        assertThrows(IllegalArgumentException.class, () -> frota.adicionarCarro(placaInvalida));
+
+        DadosCarro estadoAusente = novoCarro("9BWZZZ377VT004257", "XYZ9A99");
+        estadoAusente.estado = "";
+        assertThrows(IllegalArgumentException.class, () -> frota.adicionarCarro(estadoAusente));
+        assertEquals(6, frota.listarCarros().size());
+    }
+
+    @Test
     void editarCarroMudaFilialEMantemCamposEmBranco() {
-        DadosCarro alteracao = new DadosCarro();
+        DadosCarro alteracao = alteracaoCarro(Fixtures.CHASSI_ONIX);
         alteracao.cor = "Vermelho";
         alteracao.filialCnpj = Fixtures.FILIAL_BARRA;
         frota.editarCarro(Fixtures.CHASSI_ONIX, alteracao);
@@ -98,7 +119,7 @@ class FrotaControllerTest {
 
     @Test
     void quilometragemNaoPodeDiminuir() {
-        DadosCarro alteracao = new DadosCarro();
+        DadosCarro alteracao = alteracaoCarro(Fixtures.CHASSI_ONIX);
         alteracao.quilometragem = "500";
         frota.editarCarro(Fixtures.CHASSI_ONIX, alteracao);
         alteracao.quilometragem = "100";
@@ -116,17 +137,32 @@ class FrotaControllerTest {
     @Test
     void novaFilialPrincipalDesmarcaAAnterior() {
         DadosFilial d = new DadosFilial();
-        d.cnpj = "33.333.333/0001-33";
+        d.cnpj = "33333333000133";
         d.endereco = "Rua Nova, 10";
         d.principal = "Sim";
-        d.gerenteCpf = "123";
+        d.gerenteCpf = "12345678901";
         d.gerenteNome = "Ana";
         frota.adicionarFilial(d);
 
         FrotaController reaberta = reabrir();
-        assertTrue(reaberta.buscarFilial("33.333.333/0001-33").isPrincipal());
+        assertTrue(reaberta.buscarFilial("33333333000133").isPrincipal());
         assertEquals(1, reaberta.listarFiliais().stream().filter(Filial::isPrincipal).count());
-        assertEquals("Ana", reaberta.buscarFilial("33.333.333/0001-33").getGerente().getNome());
+        assertEquals("Ana", reaberta.buscarFilial("33333333000133").getGerente().getNome());
+    }
+
+    @Test
+    void cnpjDaFilialEcpfDoGerenteDevemTerSomenteDigitos() {
+        DadosFilial cnpjInvalido = new DadosFilial();
+        cnpjInvalido.cnpj = "33.333.333/0001-33";
+        cnpjInvalido.endereco = "Rua Nova, 10";
+        assertThrows(IllegalArgumentException.class, () -> frota.adicionarFilial(cnpjInvalido));
+
+        DadosFilial cpfInvalido = new DadosFilial();
+        cpfInvalido.cnpj = "33333333000133";
+        cpfInvalido.endereco = "Rua Nova, 10";
+        cpfInvalido.gerenteCpf = "123 45678901";
+        cpfInvalido.gerenteNome = "Ana";
+        assertThrows(IllegalArgumentException.class, () -> frota.adicionarFilial(cpfInvalido));
     }
 
     @Test
@@ -144,5 +180,16 @@ class FrotaControllerTest {
         assertEquals(6, editada.getCarros().size());
         assertEquals(editada, frota.buscarCarro(Fixtures.CHASSI_ONIX).getFilial());
         assertEquals("Endereço novo", reabrir().buscarFilial(Fixtures.FILIAL_PRINCIPAL).getEndereco());
+    }
+
+    @Test
+    void edicaoDeCarroRejeitaPlacaInvalidaEEstadoVazio() {
+        DadosCarro alteracao = alteracaoCarro(Fixtures.CHASSI_ONIX);
+        alteracao.placa = "ABC 1234";
+        assertThrows(IllegalArgumentException.class, () -> frota.editarCarro(Fixtures.CHASSI_ONIX, alteracao));
+
+        alteracao.placa = null;
+        alteracao.estado = "";
+        assertThrows(IllegalArgumentException.class, () -> frota.editarCarro(Fixtures.CHASSI_ONIX, alteracao));
     }
 }

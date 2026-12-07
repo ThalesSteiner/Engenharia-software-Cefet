@@ -245,10 +245,11 @@ public class Reserva {
 
     static DadosCliente formularioCliente(String titulo, Cliente atual, DadosCliente anterior) {
         String[] rotulos = {
-                "CPF", "Nome", "Número do cartão", "ID (login)", atual == null ? "Senha" : "Nova senha (opcional)",
+                "CPF (11 dígitos, sem espaços)", "Nome", "Número do cartão", "ID (login)",
+                atual == null ? "Senha" : "Nova senha (opcional)",
                 "E-mail",
-                "Motorista - CPF (em branco = o próprio cliente)", "Motorista - Nome",
-                "Motorista - CNH", "Motorista - nascimento (dd/mm/aaaa)",
+                "Motorista - CPF (11 dígitos; em branco = próprio cliente)", "Motorista - Nome",
+                "Motorista - CNH (11 dígitos)", "Motorista - nascimento (dd/mm/aaaa)",
                 "Motorista - emissão da CNH (dd/mm/aaaa)", "Motorista - validade da CNH (dd/mm/aaaa)",
                 "Motorista - cartão"
         };
@@ -512,13 +513,11 @@ public class Reserva {
     }
 
     static void menuModificar(String entidade) {
-        String[] opcoes = {
-                "Adicionar " + entidade,
-                "Remover " + entidade,
-                "Editar " + entidade,
-                "Ver " + entidade,
-                "Voltar"
-        };
+        boolean contratos = "contrato".equals(entidade);
+        String[] opcoes = contratos
+                ? new String[]{"Cancelar contrato", "Editar contrato", "Ver contrato", "Voltar"}
+                : new String[]{"Adicionar " + entidade, "Remover " + entidade, "Editar " + entidade,
+                        "Ver " + entidade, "Voltar"};
         String titulo = "Modificar " + entidade;
         while (true) {
             int escolha = JOptionPane.showOptionDialog(
@@ -536,7 +535,7 @@ public class Reserva {
             }
             switch (entidade) {
                 case "carro" -> acaoCarro(escolha);
-                case "contrato" -> acaoContrato(escolha);
+                case "contrato" -> acaoContrato(escolha + 1);
                 case "filial" -> acaoFilial(escolha);
                 case "cliente" -> acaoCliente(escolha);
                 default -> info(opcoes[escolha] + " (ainda não implementado).");
@@ -551,12 +550,12 @@ public class Reserva {
 
     static DadosCarro formularioCarro(String titulo, Carro atual) {
         String[] rotulos = {
-                "Chassi", "Placa", "Cor", "Modelo", "Ano", "Marca",
-                "Grupo", "Estado", "Filial (CNPJ)", "Quilometragem"
+                "Chassi (17 caracteres)", "Placa (7 caracteres)", "Cor", "Modelo", "Ano", "Marca",
+                "Grupo", "Estado (obrigatório)", "Filial (CNPJ)", "Quilometragem"
         };
         String[][] opcoes = new String[rotulos.length][];
         opcoes[6] = new String[]{"", "A", "B", "C"};
-        opcoes[7] = new String[]{"", "DISPONIVEL", "ALUGADO", "EM_MANUTENCAO", "INDISPONIVEL"};
+        opcoes[7] = new String[]{"DISPONIVEL", "ALUGADO", "EM_MANUTENCAO", "INDISPONIVEL"};
         opcoes[8] = cnpjsDasFiliais(true);
 
         String[] iniciais = atual == null ? null : new String[]{
@@ -606,7 +605,7 @@ public class Reserva {
                     return;
                 }
                 DadosCarro d = formularioCarro("Editando carro", c);
-                if (d != null && executar(() -> frota.editarCarro(chassi, d))) {
+                if (d != null && executar(() -> reservas.editarCarro(chassi, d))) {
                     info("Dados do carro atualizados.");
                 }
             }
@@ -618,7 +617,6 @@ public class Reserva {
 
     static void acaoContrato(int acao) {
         switch (acao) {
-            case ADICIONAR -> info("Contratos são gerados automaticamente quando o cliente faz uma reserva.");
             case REMOVER -> {
                 String id = perguntar("Número do contrato a cancelar:", "Cancelar contrato");
                 ContratoDAO.Registro c = id == null ? null : tentar(() -> reservas.buscarContrato(id));
@@ -648,7 +646,8 @@ public class Reserva {
     }
 
     static DadosFilial formularioFilial(String titulo, Filial atual) {
-        String[] rotulos = {"CNPJ", "Endereço", "Filial principal", "Gerente - CPF", "Gerente - Nome"};
+        String[] rotulos = {"CNPJ (14 dígitos)", "Endereço", "Filial principal",
+                "Gerente - CPF (11 dígitos)", "Gerente - Nome"};
         String[][] opcoes = new String[rotulos.length][];
         opcoes[2] = new String[]{"", "Sim", "Não"};
         String[] iniciais = atual == null ? null : new String[]{

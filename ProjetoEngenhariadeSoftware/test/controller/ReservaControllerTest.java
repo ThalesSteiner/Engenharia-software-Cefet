@@ -10,6 +10,7 @@ import dao.Conexao;
 import dao.ContratoDAO;
 import dao.ReservaDAO;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.List;
 import model.Carro;
 import model.Cliente;
@@ -33,7 +34,7 @@ class ReservaControllerTest {
         conexao = new Conexao(pasta.resolve("teste.db").toString());
         frota = new FrotaController(conexao);
         reservas = new ReservaController(conexao, frota);
-        cliente = new UsuarioController(conexao).cadastrarCliente(Fixtures.cliente("111.111.111-11", "maria"));
+        cliente = new UsuarioController(conexao).cadastrarCliente(Fixtures.cliente("11111111111", "maria"));
     }
 
     @AfterEach
@@ -73,7 +74,7 @@ class ReservaControllerTest {
     @Test
     void carroAlugadoNaoApareceComoDisponivelEhSugeridoSimilar() {
         reservarOnix();
-        Cliente outro = new UsuarioController(conexao).adicionarCliente(Fixtures.cliente("222.222.222-22", "joao"));
+        Cliente outro = new UsuarioController(conexao).adicionarCliente(Fixtures.cliente("22222222222", "joao"));
 
         reservas.iniciarReserva(outro, "A", Fixtures.hoje(), Fixtures.daquiA(2), "100");
         assertFalse(reservas.carroDisponivel(Fixtures.CHASSI_ONIX));
@@ -110,7 +111,7 @@ class ReservaControllerTest {
 
     @Test
     void cartaoPrecisaSerDoMotorista() {
-        DadosCliente semCartao = Fixtures.cliente("333.333.333-33", "sem-cartao");
+        DadosCliente semCartao = Fixtures.cliente("33333333333", "sem-cartao");
         semCartao.numeroCartao = "";
         Cliente c = new UsuarioController(conexao).adicionarCliente(semCartao);
 
@@ -190,5 +191,47 @@ class ReservaControllerTest {
         reservas.definirContratoAtivo(id, true);
         assertTrue(reservas.buscarContrato(id).ativo());
         assertEquals(r.id(), reservas.buscarContrato(id).reservaId());
+    }
+
+    @Test
+    void colocarCarroComReservaAbertaEmManutencaoCancelaReservaEContrato() {
+        reservas.iniciarReserva(cliente, "A", Fixtures.hoje(), Fixtures.daquiA(2), "100");
+        reservas.escolherCarro(Fixtures.CHASSI_ONIX);
+        reservas.gerarContrato("PIX");
+
+        DadosCarro edicao = new DadosCarro();
+        edicao.estado = Carro.Estado.EM_MANUTENCAO.name();
+        reservas.editarCarro(Fixtures.CHASSI_ONIX, edicao);
+
+        assertEquals("CANCELADA", reservas.reservasDoCliente(cliente.getCpf()).get(0).status());
+        assertFalse(reservas.contratosDoCliente(cliente.getCpf()).get(0).ativo());
+        assertEquals(Carro.Estado.EM_MANUTENCAO, frota.buscarCarro(Fixtures.CHASSI_ONIX).getEstado());
+        assertNull(reservas.getReservaEmAndamento());
+    }
+
+    @Test
+    void carroAlugadoNaoPodeSerColocadoEmManutencao() {
+        reservarOnix();
+        DadosCarro edicao = new DadosCarro();
+        edicao.estado = Carro.Estado.EM_MANUTENCAO.name();
+
+        IllegalStateException erro = assertThrows(IllegalStateException.class,
+                () -> reservas.editarCarro(Fixtures.CHASSI_ONIX, edicao));
+
+        assertTrue(erro.getMessage().contains("está alugado"));
+        assertEquals(Carro.Estado.ALUGADO, frota.buscarCarro(Fixtures.CHASSI_ONIX).getEstado());
+        assertEquals("EXECUTANDO", reservas.reservasDoCliente(cliente.getCpf()).get(0).status());
+    }
+
+    @Test
+    void motoristaComMaisDeVinteECincoAnosECnhRecemEmitidaPodeReservar() {
+        DadosCliente dados = Fixtures.cliente("44444444444", "adulto");
+        dados.motoristaNascimento = Entrada.formatar(LocalDate.now().minusYears(26));
+        dados.motoristaEmissaoCnh = Fixtures.hoje();
+        Cliente adulto = new UsuarioController(conexao).cadastrarCliente(dados);
+
+        Reserva reserva = reservas.iniciarReserva(adulto, "A", Fixtures.hoje(), Fixtures.daquiA(2), "100");
+
+        assertEquals(Reserva.Status.ABERTA, reserva.getStatus());
     }
 }

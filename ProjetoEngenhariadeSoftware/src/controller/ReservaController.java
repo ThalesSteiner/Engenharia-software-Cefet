@@ -96,6 +96,33 @@ public class ReservaController {
         return atual;
     }
 
+    public Carro editarCarro(String chassi, DadosCarro dados) {
+        Carro carro = frota.buscarCarro(chassi);
+        Carro.Estado estado = enumValor(Carro.Estado.class, dados.estado, "Estado");
+        List<ReservaDAO.Registro> abertas = List.of();
+        if (estado == Carro.Estado.EM_MANUTENCAO) {
+            if (carro.getEstado() == Carro.Estado.ALUGADO
+                    || !reservaDAO.listarPorCarroEStatus(chassi, Reserva.Status.EXECUTANDO).isEmpty()) {
+                throw new IllegalStateException("O carro está alugado e não pode ser colocado em manutenção.");
+            }
+            abertas = reservaDAO.listarPorCarroEStatus(chassi, Reserva.Status.ABERTA);
+        }
+
+        Carro editado = frota.editarCarro(chassi, dados);
+        if (estado == Carro.Estado.EM_MANUTENCAO) {
+            carro.cancelarReservasAbertas();
+            for (ReservaDAO.Registro reserva : abertas) {
+                reservaDAO.atualizarStatus(reserva.id(), Reserva.Status.CANCELADA);
+                contratoDAO.desativarPorReserva(reserva.id());
+            }
+            if (atual != null && atual.getCarro() == carro
+                    && atual.getStatus() == Reserva.Status.CANCELADA) {
+                limparAtual();
+            }
+        }
+        return editado;
+    }
+
     public Carro.Grupo getGrupoEmAndamento() {
         return atualGrupo;
     }

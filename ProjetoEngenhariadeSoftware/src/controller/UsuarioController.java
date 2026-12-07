@@ -143,7 +143,7 @@ public class UsuarioController {
     private Cliente montarCliente(DadosCliente d, Cliente atual, String senha) {
         Motorista base = atual == null ? null : atual.getMotorista();
 
-        String cpf = atual == null ? obrigatorio(d.cpf, "CPF") : atual.getCpf();
+        String cpf = atual == null ? Entrada.digitos(d.cpf, "CPF", 11) : atual.getCpf();
         if (atual != null && texto(d.cpf) != null && !texto(d.cpf).equals(cpf)) {
             throw new IllegalArgumentException("O CPF do cliente não pode ser alterado.");
         }
@@ -156,6 +156,10 @@ public class UsuarioController {
         String mCpf = primeiro(d.motoristaCpf, base == null ? null : base.getCpf(), cpf);
         boolean clienteEhMotorista = mCpf.equals(cpf);
         boolean mesmoMotorista = base != null && base.getCpf().equals(mCpf);
+        if (!Entrada.vazio(d.motoristaCpf)
+                && (atual == null || base == null || !d.motoristaCpf.equals(base.getCpf()))) {
+            Entrada.digitos(d.motoristaCpf, "CPF do motorista", 11);
+        }
         String mNome = clienteEhMotorista
                 ? primeiro(d.motoristaNome, nome)
                 : primeiro(d.motoristaNome, mesmoMotorista ? base.getNome() : null);
@@ -163,6 +167,10 @@ public class UsuarioController {
                 ? primeiro(d.motoristaCartao, cartao)
                 : primeiro(d.motoristaCartao, mesmoMotorista ? base.getNumeroCartao() : null);
         String cnh = primeiro(d.motoristaCnh, mesmoMotorista ? base.getCnh() : null);
+        if (atual == null || !mesmoMotorista
+                || (!Entrada.vazio(d.motoristaCnh) && !d.motoristaCnh.equals(base.getCnh()))) {
+            Entrada.digitos(d.motoristaCnh, "CNH do motorista", 11);
+        }
         LocalDate nascimento = valorData(d.motoristaNascimento, "Data de nascimento",
                 mesmoMotorista ? base.getDataNascimento() : null);
         LocalDate emissao = valorData(d.motoristaEmissaoCnh, "Emissão da CNH",
@@ -177,6 +185,17 @@ public class UsuarioController {
         }
         if (emissao.isBefore(nascimento) || validade.isBefore(emissao)) {
             throw new IllegalArgumentException("Datas da CNH inconsistentes.");
+        }
+        LocalDate hoje = LocalDate.now();
+        if (!nascimento.plusYears(25).isBefore(hoje)) {
+            throw new IllegalArgumentException(
+                    "A data de nascimento do motorista não atende aos requisitos legais.");
+        }
+        if (emissao.isAfter(hoje)) {
+            throw new IllegalArgumentException("A data de emissão da CNH não pode ser futura.");
+        }
+        if (validade.isBefore(hoje)) {
+            throw new IllegalArgumentException("A data de validade da CNH está vencida.");
         }
 
         Motorista motorista = new Motorista(mCpf, mNome, cnh, nascimento, emissao, validade, mCartao);

@@ -19,7 +19,7 @@ final class Fixtures {
         d.id = id;
         d.senha = "123";
         d.email = id + "@email.com";
-        d.motoristaCnh = "CNH-" + cpf;
+        d.motoristaCnh = cpf;
         d.motoristaNascimento = "10/05/1990";
         d.motoristaEmissaoCnh = "01/02/2010";
         d.motoristaValidadeCnh = Entrada.formatar(LocalDate.now().plusYears(5));

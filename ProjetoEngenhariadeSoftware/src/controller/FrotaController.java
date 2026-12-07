@@ -59,19 +59,19 @@ public class FrotaController {
     }
 
     public Carro adicionarCarro(DadosCarro d) {
-        String chassi = obrigatorio(d.chassi, "Chassi");
+        String chassi = Entrada.codigoAlfanumerico(d.chassi, "Chassi", 17);
+        String placa = Entrada.codigoAlfanumerico(d.placa, "Placa", 7);
         if (carros.containsKey(chassi)) {
             throw new IllegalArgumentException("Já existe um carro com o chassi " + chassi + ".");
         }
         int km = Entrada.vazio(d.quilometragem) ? 0 : inteiro(d.quilometragem, "Quilometragem");
-        Carro carro = new Carro(chassi, obrigatorio(d.placa, "Placa"), texto(d.cor),
+        Carro carro = new Carro(chassi, placa, texto(d.cor),
                 obrigatorio(d.modelo, "Modelo"), inteiro(d.ano, "Ano"), texto(d.marca),
                 Entrada.grupo(d.grupo), km, km, LocalDate.now());
         Filial filial = buscarFilial(d.filialCnpj);
         filial.adicionarCarros(carro);
         try {
-            aplicarEstado(carro, Entrada.vazio(d.estado) ? Carro.Estado.DISPONIVEL
-                    : enumValor(Carro.Estado.class, d.estado, "Estado"));
+            aplicarEstado(carro, enumValor(Carro.Estado.class, d.estado, "Estado"));
             carroDAO.inserir(carro, km, LocalDate.now());
         } catch (RuntimeException e) {
             filial.removerCarro(carro);
@@ -92,8 +92,14 @@ public class FrotaController {
         if (km < atual.getQuilometragem()) {
             throw new IllegalArgumentException("A quilometragem não pode diminuir.");
         }
+        Carro.Estado estado = enumValor(Carro.Estado.class, d.estado, "Estado");
+        if (estado == Carro.Estado.EM_MANUTENCAO && atual.getEstado() == Carro.Estado.ALUGADO) {
+            throw new IllegalStateException("O carro está alugado e não pode ser colocado em manutenção.");
+        }
+        String placa = Entrada.vazio(d.placa) ? atual.getPlaca()
+                : Entrada.codigoAlfanumerico(d.placa, "Placa", 7);
         Carro novo = new Carro(atual.getChassi(),
-                primeiro(d.placa, atual.getPlaca()),
+                placa,
                 primeiro(d.cor, atual.getCor()),
                 primeiro(d.modelo, atual.getModelo()),
                 Entrada.vazio(d.ano) ? atual.getAno() : inteiro(d.ano, "Ano"),
@@ -101,8 +107,6 @@ public class FrotaController {
                 Entrada.vazio(d.grupo) ? atual.getGrupo() : Entrada.grupo(d.grupo),
                 km, salvo.kmUltimaRevisao(), salvo.dataUltimaRevisao());
         Filial destino = Entrada.vazio(d.filialCnpj) ? atual.getFilial() : buscarFilial(d.filialCnpj);
-        Carro.Estado estado = Entrada.vazio(d.estado) ? atual.getEstado()
-                : enumValor(Carro.Estado.class, d.estado, "Estado");
         aplicarEstado(novo, estado);
 
         Filial origem = atual.getFilial();
@@ -163,9 +167,9 @@ public class FrotaController {
     }
 
     public Filial adicionarFilial(DadosFilial d) {
-        String cnpj = obrigatorio(d.cnpj, "CNPJ");
+        String cnpj = Entrada.digitos(d.cnpj, "CNPJ", 14);
         Filial filial = new Filial(cnpj, obrigatorio(d.endereco, "Endereço"),
-                gerente(d.gerenteCpf, d.gerenteNome));
+                gerente(d.gerenteCpf, d.gerenteNome, null));
         List<Filial> rede = new ArrayList<>(filiais.values());
         filial.cadastrar(rede);
         if (sim(d.principal)) {
@@ -184,7 +188,8 @@ public class FrotaController {
         Funcionario gerenteAtual = atual.getGerente();
         Funcionario gerente = gerente(
                 primeiro(d.gerenteCpf, gerenteAtual == null ? null : gerenteAtual.getCpf()),
-                primeiro(d.gerenteNome, gerenteAtual == null ? null : gerenteAtual.getNome()));
+                primeiro(d.gerenteNome, gerenteAtual == null ? null : gerenteAtual.getNome()),
+                gerenteAtual == null ? null : gerenteAtual.getCpf());
         Filial nova = new Filial(atual.getCnpj(), primeiro(d.endereco, atual.getEndereco()), gerente);
 
         boolean principal = Entrada.vazio(d.principal) ? atual.isPrincipal() : sim(d.principal);
@@ -214,10 +219,13 @@ public class FrotaController {
         filiais.remove(filial.getCnpj());
     }
 
-    private static Funcionario gerente(String cpf, String nome) {
+    private static Funcionario gerente(String cpf, String nome, String cpfExistente) {
         String c = texto(cpf);
         if (c == null) {
             return null;
+        }
+        if (!c.equals(cpfExistente)) {
+            c = Entrada.digitos(cpf, "CPF do gerente", 11);
         }
         String n = primeiro(nome, "");
         return new Funcionario(c, n, null, c, "", "", "Gerente", null, 0);

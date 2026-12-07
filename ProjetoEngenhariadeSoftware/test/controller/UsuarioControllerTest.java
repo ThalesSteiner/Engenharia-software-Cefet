@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dao.BancoException;
 import dao.Conexao;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import model.Cliente;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,18 +50,19 @@ class UsuarioControllerTest {
 
     @Test
     void cadastroGravaNoBancoEPermiteLoginPorCpfOuId() {
-        usuarios.cadastrarCliente(Fixtures.cliente("111.111.111-11", "maria"));
+        usuarios.cadastrarCliente(Fixtures.cliente("11111111111", "maria"));
+
         usuarios.logoff();
 
         assertTrue(usuarios.usuarioCadastrado("maria"));
         assertEquals(UsuarioController.TipoUsuario.CLIENTE, usuarios.login("maria", "123"));
-        assertEquals(UsuarioController.TipoUsuario.CLIENTE, usuarios.login("111.111.111-11", "123"));
+        assertEquals(UsuarioController.TipoUsuario.CLIENTE, usuarios.login("11111111111", "123"));
         assertEquals("Cliente maria", usuarios.getClienteLogado().getNome());
     }
 
     @Test
     void clienteSemMotoristaInformadoEhOProprioMotorista() {
-        Cliente c = usuarios.cadastrarCliente(Fixtures.cliente("111.111.111-11", "maria"));
+        Cliente c = usuarios.cadastrarCliente(Fixtures.cliente("11111111111", "maria"));
         assertEquals(c.getCpf(), c.getMotorista().getCpf());
         assertEquals(c.getNome(), c.getMotorista().getNome());
         assertEquals(c.getNumeroCartao(), c.getMotorista().getNumeroCartao());
@@ -68,18 +70,18 @@ class UsuarioControllerTest {
 
     @Test
     void naoPermiteCpfOuIdRepetido() {
-        usuarios.cadastrarCliente(Fixtures.cliente("111.111.111-11", "maria"));
+        usuarios.cadastrarCliente(Fixtures.cliente("11111111111", "maria"));
         assertThrows(IllegalArgumentException.class,
-                () -> usuarios.cadastrarCliente(Fixtures.cliente("111.111.111-11", "outra")));
+                () -> usuarios.cadastrarCliente(Fixtures.cliente("11111111111", "outra")));
         assertThrows(IllegalArgumentException.class,
-                () -> usuarios.cadastrarCliente(Fixtures.cliente("222.222.222-22", "maria")));
+                () -> usuarios.cadastrarCliente(Fixtures.cliente("22222222222", "maria")));
         assertThrows(IllegalArgumentException.class,
-                () -> usuarios.cadastrarCliente(Fixtures.cliente("333.333.333-33", "adm")));
+                () -> usuarios.cadastrarCliente(Fixtures.cliente("33333333333", "adm")));
     }
 
     @Test
     void cadastroExigeDadosDaCnh() {
-        DadosCliente d = Fixtures.cliente("111.111.111-11", "maria");
+        DadosCliente d = Fixtures.cliente("11111111111", "maria");
         d.motoristaValidadeCnh = "";
         assertThrows(IllegalArgumentException.class, () -> usuarios.cadastrarCliente(d));
         assertFalse(usuarios.usuarioCadastrado("maria"));
@@ -87,7 +89,7 @@ class UsuarioControllerTest {
 
     @Test
     void dataInvalidaGeraMensagemClara() {
-        DadosCliente d = Fixtures.cliente("111.111.111-11", "maria");
+        DadosCliente d = Fixtures.cliente("11111111111", "maria");
         d.motoristaNascimento = "31/02/1990";
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
                 () -> usuarios.cadastrarCliente(d));
@@ -96,16 +98,16 @@ class UsuarioControllerTest {
 
     @Test
     void edicaoComCamposEmBrancoMantemValoresAtuais() {
-        usuarios.cadastrarCliente(Fixtures.cliente("111.111.111-11", "maria"));
+        usuarios.cadastrarCliente(Fixtures.cliente("11111111111", "maria"));
         DadosCliente alteracao = new DadosCliente();
         alteracao.email = "nova@email.com";
         alteracao.senha = "nova";
         usuarios.editarMeuPerfil(alteracao);
 
-        Cliente salvo = usuarios.buscarCliente("111.111.111-11");
+        Cliente salvo = usuarios.buscarCliente("11111111111");
         assertEquals("nova@email.com", salvo.getEmail());
         assertEquals("Cliente maria", salvo.getNome());
-        assertEquals("CNH-111.111.111-11", salvo.getMotorista().getCnh());
+        assertEquals("11111111111", salvo.getMotorista().getCnh());
         usuarios.logoff();
         assertThrows(IllegalArgumentException.class, () -> usuarios.login("maria", "123"));
         assertEquals(UsuarioController.TipoUsuario.CLIENTE, usuarios.login("maria", "nova"));
@@ -113,37 +115,37 @@ class UsuarioControllerTest {
 
     @Test
     void cpfNaoPodeSerAlteradoNaEdicao() {
-        usuarios.cadastrarCliente(Fixtures.cliente("111.111.111-11", "maria"));
+        usuarios.cadastrarCliente(Fixtures.cliente("11111111111", "maria"));
         DadosCliente alteracao = new DadosCliente();
-        alteracao.cpf = "999.999.999-99";
-        assertThrows(IllegalArgumentException.class, () -> usuarios.editarCliente("111.111.111-11", alteracao));
+        alteracao.cpf = "99999999999";
+        assertThrows(IllegalArgumentException.class, () -> usuarios.editarCliente("11111111111", alteracao));
     }
 
     @Test
     void motoristaDiferenteDoCliente() {
-        DadosCliente d = Fixtures.cliente("111.111.111-11", "maria");
-        d.motoristaCpf = "555.555.555-55";
+        DadosCliente d = Fixtures.cliente("11111111111", "maria");
+        d.motoristaCpf = "55555555555";
         d.motoristaNome = "João Motorista";
         d.motoristaCartao = "5555";
         Cliente c = usuarios.cadastrarCliente(d);
 
         Cliente salvo = usuarios.buscarCliente(c.getCpf());
-        assertEquals("555.555.555-55", salvo.getMotorista().getCpf());
+        assertEquals("55555555555", salvo.getMotorista().getCpf());
         assertEquals("João Motorista", salvo.getMotorista().getNome());
     }
 
     @Test
     void removerClienteApagaDoBanco() {
-        usuarios.adicionarCliente(Fixtures.cliente("111.111.111-11", "maria"));
+        usuarios.adicionarCliente(Fixtures.cliente("11111111111", "maria"));
         assertEquals(1, usuarios.listarClientes().size());
-        usuarios.removerCliente("111.111.111-11");
+        usuarios.removerCliente("11111111111");
         assertTrue(usuarios.listarClientes().isEmpty());
-        assertThrows(IllegalArgumentException.class, () -> usuarios.buscarCliente("111.111.111-11"));
+        assertThrows(IllegalArgumentException.class, () -> usuarios.buscarCliente("11111111111"));
     }
 
     @Test
     void dadosPersistemAoReabrirOBanco() {
-        usuarios.cadastrarCliente(Fixtures.cliente("111.111.111-11", "maria"));
+        usuarios.cadastrarCliente(Fixtures.cliente("11111111111", "maria"));
         conexao.close();
         conexao = new Conexao(pasta.resolve("teste.db").toString());
         usuarios = new UsuarioController(conexao);
@@ -152,10 +154,72 @@ class UsuarioControllerTest {
 
     @Test
     void erroDeBancoViraMensagemAmigavel() {
-        usuarios.cadastrarCliente(Fixtures.cliente("111.111.111-11", "maria"));
-        DadosCliente d = Fixtures.cliente("222.222.222-22", "joao");
-        d.motoristaCnh = "CNH-111.111.111-11";
+        usuarios.cadastrarCliente(Fixtures.cliente("11111111111", "maria"));
+        DadosCliente d = Fixtures.cliente("22222222222", "joao");
+        d.motoristaCnh = "11111111111";
         BancoException e = assertThrows(BancoException.class, () -> usuarios.adicionarCliente(d));
         assertTrue(e.getMessage().startsWith("Já existe"));
+    }
+
+    @Test
+    void cpfDoClienteDeveTerApenasOnzeDigitos() {
+        DadosCliente d = Fixtures.cliente("11111111111", "maria");
+        d.cpf = "111 1111111";
+        assertThrows(IllegalArgumentException.class, () -> usuarios.cadastrarCliente(d));
+        d.cpf = "1111111111";
+        assertThrows(IllegalArgumentException.class, () -> usuarios.cadastrarCliente(d));
+    }
+
+    @Test
+    void cpfECnhDoMotoristaDevemTerApenasOnzeDigitos() {
+        DadosCliente cpfInvalido = Fixtures.cliente("11111111111", "maria");
+        cpfInvalido.motoristaCpf = "555 5555555";
+        cpfInvalido.motoristaNome = "Motorista";
+        assertThrows(IllegalArgumentException.class, () -> usuarios.cadastrarCliente(cpfInvalido));
+
+        cpfInvalido.motoristaCpf = " 11111111111 ";
+        assertThrows(IllegalArgumentException.class, () -> usuarios.cadastrarCliente(cpfInvalido));
+
+        DadosCliente cnhInvalida = Fixtures.cliente("22222222222", "joao");
+        cnhInvalida.motoristaCnh = " 22222222222 ";
+        assertThrows(IllegalArgumentException.class, () -> usuarios.cadastrarCliente(cnhInvalida));
+    }
+
+    @Test
+    void motoristaDeveTerMaisDeVinteECincoAnosAoCadastrarOuAtualizar() {
+        DadosCliente novo = Fixtures.cliente("11111111111", "maria");
+        novo.motoristaNascimento = Entrada.formatar(LocalDate.now().minusYears(25));
+        IllegalArgumentException cadastro = assertThrows(IllegalArgumentException.class,
+                () -> usuarios.cadastrarCliente(novo));
+        assertTrue(cadastro.getMessage().contains("data de nascimento do motorista"));
+
+        Cliente cadastrado = usuarios.cadastrarCliente(Fixtures.cliente("22222222222", "joao"));
+        DadosCliente alteracao = new DadosCliente();
+        alteracao.motoristaNascimento = Entrada.formatar(LocalDate.now().minusYears(25));
+        IllegalArgumentException edicao = assertThrows(IllegalArgumentException.class,
+                () -> usuarios.editarCliente(cadastrado.getCpf(), alteracao));
+        assertEquals("A data de nascimento do motorista não atende aos requisitos legais.", edicao.getMessage());
+    }
+
+    @Test
+    void cadastroAceitaMotoristaComMaisDeVinteECincoAnosECnhRecemEmitida() {
+        DadosCliente dados = Fixtures.cliente("33333333333", "adulto");
+        dados.motoristaNascimento = Entrada.formatar(LocalDate.now().minusYears(26));
+        dados.motoristaEmissaoCnh = Entrada.formatar(LocalDate.now());
+
+        Cliente cliente = usuarios.cadastrarCliente(dados);
+
+        assertEquals("33333333333", cliente.getMotorista().getCpf());
+    }
+
+    @Test
+    void emissaoFuturaOuCnhVencidaSaoRecusadasNoCadastro() {
+        DadosCliente emissaoFutura = Fixtures.cliente("11111111111", "maria");
+        emissaoFutura.motoristaEmissaoCnh = Entrada.formatar(LocalDate.now().plusDays(1));
+        assertThrows(IllegalArgumentException.class, () -> usuarios.cadastrarCliente(emissaoFutura));
+
+        DadosCliente validadePassada = Fixtures.cliente("22222222222", "joao");
+        validadePassada.motoristaValidadeCnh = Entrada.formatar(LocalDate.now().minusDays(1));
+        assertThrows(IllegalArgumentException.class, () -> usuarios.cadastrarCliente(validadePassada));
     }
 }

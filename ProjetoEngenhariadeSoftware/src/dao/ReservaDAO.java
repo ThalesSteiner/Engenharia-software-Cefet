@@ -38,6 +38,11 @@ public class ReservaDAO extends Dao {
         return listar("SELECT * FROM reserva WHERE status = ? ORDER BY id", ReservaDAO::ler, status);
     }
 
+    public List<Registro> listarPorCarroEStatus(String chassi, Reserva.Status status) {
+        return listar("SELECT * FROM reserva WHERE carro_chassi = ? AND status = ? ORDER BY id",
+                ReservaDAO::ler, chassi, status);
+    }
+
     public List<Registro> listarAbertasCriadasAntesDe(java.time.LocalDateTime limite) {
         return listar("SELECT * FROM reserva WHERE status = ? AND criada_em < ? ORDER BY id", ReservaDAO::ler,
                 Reserva.Status.ABERTA, limite.toString());

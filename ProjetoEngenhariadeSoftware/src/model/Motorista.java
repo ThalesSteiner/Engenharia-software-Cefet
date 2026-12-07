@@ -44,7 +44,7 @@ public class Motorista {
         if (data == null || dataNascimento == null || dataEmissaoCnh == null
                 || dataValidadeCnh == null) return false;
         return dataNascimento.plusYears(25).isBefore(data)
-                && !dataEmissaoCnh.plusYears(1).isAfter(data)
+                && !dataEmissaoCnh.isAfter(LocalDate.now())
                 && !dataValidadeCnh.isBefore(data);
     }
 
