@@ -26,11 +26,6 @@ public class Devolucao {
         manutencoes.add(m);
     }
 
-    /**
-     * Faz o checkout/revisão: move o carro para a filial de destino e o deixa
-     * disponível, ou em manutenção se houver manutenção pendente.
-     * @return true se o carro voltou para a frota disponível.
-     */
     public boolean revisarCarro() {
         checkoutRev = true;
 

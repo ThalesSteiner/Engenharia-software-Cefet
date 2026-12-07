@@ -1,5 +1,4 @@
 @echo off
-rem Compila e roda os testes unitarios (JUnit 5). Cada teste usa um banco temporario.
 cd /d "%~dp0"
 call "%~dp0compilar.bat"
 if errorlevel 1 exit /b 1

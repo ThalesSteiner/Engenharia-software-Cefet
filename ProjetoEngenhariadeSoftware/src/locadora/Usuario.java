@@ -25,7 +25,6 @@ public class Usuario {
         return this.email.equalsIgnoreCase(email) && this.senha.equals(senha);
     }
 
-    /** Transforma este usuário em cliente, associando um motorista. */
     public Cliente cadastrarCliente(Motorista motorista) {
         return new Cliente(cpf, nome, numCartao, id, senha, email, motorista);
     }

@@ -13,13 +13,12 @@ public class Filial {
     private final List<Funcionario> funcionarios = new ArrayList<>();
     private final List<Carro> carros = new ArrayList<>();
 
-    // Estoque (recalculado em atualizarEstoque)
     private final List<Carro> carrosA = new ArrayList<>();
     private final List<Carro> carrosB = new ArrayList<>();
     private final List<Carro> carrosC = new ArrayList<>();
-    private final List<Carro> carrosAlocacaoImediata = new ArrayList<>(); // disponíveis agora
-    private final List<Carro> carrosAlocacaoNormal = new ArrayList<>();   // alugados, voltam à frota
-    private final List<Carro> carrosIndisponiveis = new ArrayList<>();    // manutenção / indisponíveis
+    private final List<Carro> carrosAlocacaoImediata = new ArrayList<>();
+    private final List<Carro> carrosAlocacaoNormal = new ArrayList<>();
+    private final List<Carro> carrosIndisponiveis = new ArrayList<>();
 
     public Filial(String cnpj, String endereco, Funcionario gerente) {
         this.cnpj = cnpj;
@@ -27,7 +26,6 @@ public class Filial {
         this.gerente = gerente;
     }
 
-    /** Registra a filial na rede; a primeira cadastrada vira a principal. */
     public void cadastrarFilial(List<Filial> rede) {
         boolean existe = rede.stream().anyMatch(f -> f.cnpj.equals(cnpj));
         if (existe) {
@@ -60,7 +58,6 @@ public class Filial {
         atualizarEstoque();
     }
 
-    /** Quantidade de carros de um grupo disponíveis para alocação imediata. */
     public int verificarDisponibilidade(Carro.Grupo grupo) {
         return (int) carrosAlocacaoImediata.stream()
                 .filter(c -> c.getGrupo() == grupo)

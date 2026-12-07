@@ -17,33 +17,64 @@ public class Conexao implements AutoCloseable {
     public static final String ARQUIVO_PADRAO = "locadora.db";
     public static final String ARQUIVO_CONFIG = ".env";
 
-    private final Connection connection;
+    private static final long OCIOSO_MS = 30_000;
+
+    private final String url;
     private final boolean postgres;
     private final String descricao;
+    private Connection connection;
+    private long ultimoUso;
 
     public Conexao() {
         this(urlConfigurada());
     }
 
     public Conexao(String destino) {
-        String url = paraJdbc(destino);
+        this.url = paraJdbc(destino);
         this.postgres = url.startsWith("jdbc:postgresql:");
         this.descricao = postgres ? "PostgreSQL em " + host(url) : "SQLite (" + destino + ")";
         try {
-            connection = DriverManager.getConnection(url);
-            if (!postgres) {
-                try (Statement st = connection.createStatement()) {
-                    st.execute("PRAGMA foreign_keys = ON");
-                }
-            }
+            connection = abrir();
             BancoDeDados.preparar(connection, postgres);
         } catch (SQLException e) {
             throw new BancoException("Não foi possível conectar ao banco " + descricao + ": " + e.getMessage(), e);
         }
+        ultimoUso = System.currentTimeMillis();
     }
 
-    public Connection get() {
+    private Connection abrir() throws SQLException {
+        Connection c = DriverManager.getConnection(url);
+        if (!postgres) {
+            try (Statement st = c.createStatement()) {
+                st.execute("PRAGMA foreign_keys = ON");
+            }
+        }
+        return c;
+    }
+
+    public synchronized Connection get() {
+        long agora = System.currentTimeMillis();
+        if (postgres && agora - ultimoUso > OCIOSO_MS && !valida()) {
+            try {
+                connection.close();
+            } catch (SQLException ignorada) {
+            }
+            try {
+                connection = abrir();
+            } catch (SQLException e) {
+                throw new BancoException("Não foi possível reconectar ao banco " + descricao + ": " + e.getMessage(), e);
+            }
+        }
+        ultimoUso = agora;
         return connection;
+    }
+
+    private boolean valida() {
+        try {
+            return connection.isValid(5);
+        } catch (SQLException e) {
+            return false;
+        }
     }
 
     public boolean isPostgres() {

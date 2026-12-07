@@ -14,7 +14,6 @@ public class Motorista {
         this.cnh = cnh;
     }
 
-    /** Adiciona à base se a CNH ainda não estiver cadastrada. */
     public boolean cadastrarMotorista(List<Motorista> base) {
         boolean jaExiste = base.stream().anyMatch(m -> m.cnh.equals(cnh));
         if (jaExiste) return false;

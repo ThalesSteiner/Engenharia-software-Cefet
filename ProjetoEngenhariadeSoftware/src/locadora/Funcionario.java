@@ -23,7 +23,6 @@ public class Funcionario extends Usuario {
         return new ArrayList<>(clientes);
     }
 
-    /** Vincula o funcionário a uma filial ("trabalha para"). */
     public void cadastrarFuncionario(Filial filial) {
         this.filial = filial;
         filial.adicionarFuncionario(this);

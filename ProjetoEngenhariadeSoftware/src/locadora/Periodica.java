@@ -13,7 +13,6 @@ public class Periodica extends Manutencao {
         this.manutencaoAnterior = manutencaoAnterior;
     }
 
-    /** Agenda a próxima revisão daqui a N meses da data de início. */
     public void agendarProxima(int intervaloMeses) {
         this.previsaoProx = dataInicio.plusMonths(intervaloMeses);
     }

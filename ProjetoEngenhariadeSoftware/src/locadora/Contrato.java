@@ -5,7 +5,7 @@ public class Contrato {
     private final String nome;
     private final String cpf;
     private final String cnpj;
-    private final int periodoDeUso; // em dias
+    private final int periodoDeUso;
     private final Carro carro;
     private final double valor;
     private final FormaPagamento formaPagamento;

@@ -53,7 +53,6 @@ public abstract class Manutencao {
         if (carro.getLocalAtual() != null) carro.getLocalAtual().atualizarEstoque();
     }
 
-    /** Cada tipo de manutenção calcula o seu total. */
     public abstract double calcularValorTotal();
 
     public int getIdPedido() { return idPedido; }

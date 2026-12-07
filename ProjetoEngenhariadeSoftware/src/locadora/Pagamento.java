@@ -19,7 +19,6 @@ public class Pagamento {
         this.situacao = Situacao.CONFIRMADO;
     }
 
-    /** Emite a nota fiscal; só é possível após a confirmação do pagamento. */
     public NFS emitirNFS(String cnpj, String banco) {
         if (!isConfirmado()) {
             throw new IllegalStateException("Pagamento ainda não confirmado");

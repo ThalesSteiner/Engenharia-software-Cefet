@@ -34,12 +34,10 @@ public class Carro {
         this.estado = Estado.DISPONIVEL;
     }
 
-    /** Cadastra o carro na frota de uma filial. */
     public void cadastrarCarro(Filial filial) {
         filial.adicionarCarros(this);
     }
 
-    /** Lista (somente leitura) os carros de uma frota. */
     public static List<Carro> verCarros(List<Carro> frota) {
         return Collections.unmodifiableList(new ArrayList<>(frota));
     }
@@ -50,7 +48,6 @@ public class Carro {
         if (estado != null) this.estado = estado;
     }
 
-    /** Carros disponíveis do mesmo grupo (alternativas a este carro). */
     public List<Carro> mostrarCarrosSimilares(List<Carro> frota) {
         return frota.stream()
                 .filter(c -> c != this && c.grupo == this.grupo && c.isDisponivel())

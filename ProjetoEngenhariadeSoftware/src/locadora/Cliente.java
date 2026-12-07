@@ -20,7 +20,6 @@ public class Cliente extends Usuario {
         queixas.add(texto);
     }
 
-    /** Além de criar a reserva, registra que o cliente a solicitou. */
     @Override
     public Reserva criarReserva(Carro.Grupo grupo, LocalDate dtRetirada,
                                 LocalDate dtDevolucao, String cnhCondutor,

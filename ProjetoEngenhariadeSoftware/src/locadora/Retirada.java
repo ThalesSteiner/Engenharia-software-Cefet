@@ -10,10 +10,6 @@ public class Retirada {
         this.filialAtual = filialAtual;
     }
 
-    /**
-     * Transfere carros da filial atual para outra filial.
-     * @return quantidade de carros efetivamente transferidos.
-     */
     public int alocarCarros(Filial destino, List<Carro> carros) {
         int transferidos = 0;
         for (Carro c : carros) {

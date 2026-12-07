@@ -59,7 +59,6 @@ public class Reserva {
         return p;
     }
 
-    /** Só executa com carro escolhido e pagamento confirmado. */
     public void executarReserva() {
         exigirCarro();
         if (status != Status.ABERTA) {

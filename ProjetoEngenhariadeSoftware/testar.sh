@@ -1,5 +1,4 @@
 #!/bin/sh
-# Linux/macOS: compila e roda os testes unitarios (JUnit 5).
 cd "$(dirname "$0")" || exit 1
 rm -rf bin bin-test
 javac -encoding UTF-8 -cp "lib/*" -d bin src/model/*.java src/dao/*.java src/controller/*.java src/view/*.java || exit 1
