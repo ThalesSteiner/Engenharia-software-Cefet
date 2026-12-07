@@ -60,6 +60,8 @@ public class Motorista {
     public String getCpf() { return cpf; }
     public String getNome() { return nome; }
     public String getCnh() { return cnh; }
+    public LocalDate getDataNascimento() { return dataNascimento; }
+    public LocalDate getDataEmissaoCnh() { return dataEmissaoCnh; }
     public LocalDate getDataValidadeCnh() { return dataValidadeCnh; }
     public String getNumeroCartao() { return numeroCartao; }
 }

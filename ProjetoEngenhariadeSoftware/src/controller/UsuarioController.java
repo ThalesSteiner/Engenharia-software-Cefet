@@ -1,0 +1,197 @@
+package controller;
+
+import static controller.Entrada.data;
+import static controller.Entrada.obrigatorio;
+import static controller.Entrada.primeiro;
+import static controller.Entrada.texto;
+
+import dao.ClienteDAO;
+import dao.Conexao;
+import dao.FuncionarioDAO;
+import java.time.LocalDate;
+import java.util.List;
+import model.Cliente;
+import model.Funcionario;
+import model.Motorista;
+
+public class UsuarioController {
+    public enum TipoUsuario { CLIENTE, FUNCIONARIO }
+
+    private final ClienteDAO clienteDAO;
+    private final FuncionarioDAO funcionarioDAO;
+
+    private Cliente clienteLogado;
+    private Funcionario funcionarioLogado;
+
+    public UsuarioController(Conexao conexao) {
+        this.clienteDAO = new ClienteDAO(conexao);
+        this.funcionarioDAO = new FuncionarioDAO(conexao);
+    }
+
+    public boolean usuarioCadastrado(String login) {
+        String l = texto(login);
+        return l != null && (clienteDAO.buscarPorLogin(l) != null || funcionarioDAO.buscarPorLogin(l) != null);
+    }
+
+    public TipoUsuario login(String login, String senha) {
+        logoff();
+        String l = obrigatorio(login, "Usuário");
+        String s = senha == null ? "" : senha;
+
+        Funcionario funcionario = funcionarioDAO.buscarPorLogin(l);
+        if (funcionario != null && funcionario.logar(funcionario.getCpf(), s)) {
+            funcionarioLogado = funcionario;
+            return TipoUsuario.FUNCIONARIO;
+        }
+        Cliente cliente = clienteDAO.buscarPorLogin(l);
+        if (cliente != null && cliente.logar(cliente.getCpf(), s)) {
+            clienteLogado = cliente;
+            return TipoUsuario.CLIENTE;
+        }
+        throw new IllegalArgumentException("Usuário ou senha inválidos.");
+    }
+
+    public void logoff() {
+        clienteLogado = null;
+        funcionarioLogado = null;
+    }
+
+    public Cliente getClienteLogado() {
+        return clienteLogado;
+    }
+
+    public Funcionario getFuncionarioLogado() {
+        return funcionarioLogado;
+    }
+
+    public Cliente cadastrarCliente(DadosCliente dados) {
+        String senha = obrigatorio(dados.senha, "Senha");
+        Cliente cliente = montarCliente(dados, null, senha);
+        if (clienteDAO.buscarPorCpf(cliente.getCpf()) != null) {
+            throw new IllegalArgumentException("Já existe um cliente com o CPF " + cliente.getCpf() + ".");
+        }
+        if (funcionarioDAO.buscarPorLogin(cliente.getId()) != null || clienteDAO.buscarPorLogin(cliente.getId()) != null) {
+            throw new IllegalArgumentException("O ID \"" + cliente.getId() + "\" já está em uso.");
+        }
+        clienteDAO.inserir(cliente, senha);
+        logoff();
+        clienteLogado = cliente;
+        return cliente;
+    }
+
+    public Cliente adicionarCliente(DadosCliente dados) {
+        Funcionario f = funcionarioLogado;
+        Cliente c = clienteLogado;
+        try {
+            return cadastrarCliente(dados);
+        } finally {
+            funcionarioLogado = f;
+            clienteLogado = c;
+        }
+    }
+
+    public Cliente editarCliente(String cpf, DadosCliente dados) {
+        Cliente atual = buscarCliente(cpf);
+        String novaSenha = texto(dados.senha);
+        Cliente editado = montarCliente(dados, atual, novaSenha);
+        if (atual.isBloqueado()) {
+            editado.bloquear();
+        }
+        clienteDAO.atualizar(editado, novaSenha);
+        if (clienteLogado != null && clienteLogado.getCpf().equals(editado.getCpf())) {
+            clienteLogado = clienteDAO.buscarPorCpf(editado.getCpf());
+        }
+        return editado;
+    }
+
+    public Cliente editarMeuPerfil(DadosCliente dados) {
+        if (clienteLogado == null) {
+            throw new IllegalStateException("Nenhum cliente logado.");
+        }
+        return editarCliente(clienteLogado.getCpf(), dados);
+    }
+
+    public void editarPerfilFuncionario(String nome, String numeroCartao, String email, String novaSenha) {
+        Funcionario f = funcionarioLogado;
+        if (f == null) {
+            throw new IllegalStateException("Nenhum funcionário logado.");
+        }
+        String e = primeiro(email, f.getEmail());
+        validarEmail(e);
+        funcionarioDAO.atualizarPerfil(f.getCpf(), primeiro(nome, f.getNome()),
+                primeiro(numeroCartao, f.getNumeroCartao()), e, texto(novaSenha));
+        funcionarioLogado = funcionarioDAO.buscarPorLogin(f.getCpf());
+    }
+
+    public void removerCliente(String cpf) {
+        buscarCliente(cpf);
+        clienteDAO.remover(cpf.trim());
+    }
+
+    public List<Cliente> listarClientes() {
+        return clienteDAO.listar();
+    }
+
+    public Cliente buscarCliente(String cpf) {
+        Cliente c = clienteDAO.buscarPorCpf(obrigatorio(cpf, "CPF"));
+        if (c == null) {
+            throw new IllegalArgumentException("Cliente com CPF " + cpf.trim() + " não encontrado.");
+        }
+        return c;
+    }
+
+    private Cliente montarCliente(DadosCliente d, Cliente atual, String senha) {
+        Motorista base = atual == null ? null : atual.getMotorista();
+
+        String cpf = atual == null ? obrigatorio(d.cpf, "CPF") : atual.getCpf();
+        if (atual != null && texto(d.cpf) != null && !texto(d.cpf).equals(cpf)) {
+            throw new IllegalArgumentException("O CPF do cliente não pode ser alterado.");
+        }
+        String nome = obrigatorio(primeiro(d.nome, atual == null ? null : atual.getNome()), "Nome");
+        String cartao = primeiro(d.numeroCartao, atual == null ? null : atual.getNumeroCartao());
+        String id = obrigatorio(primeiro(d.id, atual == null ? null : atual.getId()), "ID");
+        String email = obrigatorio(primeiro(d.email, atual == null ? null : atual.getEmail()), "E-mail");
+        validarEmail(email);
+
+        String mCpf = primeiro(d.motoristaCpf, base == null ? null : base.getCpf(), cpf);
+        boolean clienteEhMotorista = mCpf.equals(cpf);
+        boolean mesmoMotorista = base != null && base.getCpf().equals(mCpf);
+        String mNome = clienteEhMotorista
+                ? primeiro(d.motoristaNome, nome)
+                : primeiro(d.motoristaNome, mesmoMotorista ? base.getNome() : null);
+        String mCartao = clienteEhMotorista
+                ? primeiro(d.motoristaCartao, cartao)
+                : primeiro(d.motoristaCartao, mesmoMotorista ? base.getNumeroCartao() : null);
+        String cnh = primeiro(d.motoristaCnh, mesmoMotorista ? base.getCnh() : null);
+        LocalDate nascimento = valorData(d.motoristaNascimento, "Data de nascimento",
+                mesmoMotorista ? base.getDataNascimento() : null);
+        LocalDate emissao = valorData(d.motoristaEmissaoCnh, "Emissão da CNH",
+                mesmoMotorista ? base.getDataEmissaoCnh() : null);
+        LocalDate validade = valorData(d.motoristaValidadeCnh, "Validade da CNH",
+                mesmoMotorista ? base.getDataValidadeCnh() : null);
+
+        obrigatorio(mNome, "Motorista - Nome");
+        obrigatorio(cnh, "CNH");
+        if (nascimento == null || emissao == null || validade == null) {
+            throw new IllegalArgumentException("Informe nascimento, emissão e validade da CNH do motorista.");
+        }
+        if (emissao.isBefore(nascimento) || validade.isBefore(emissao)) {
+            throw new IllegalArgumentException("Datas da CNH inconsistentes.");
+        }
+
+        Motorista motorista = new Motorista(mCpf, mNome, cnh, nascimento, emissao, validade, mCartao);
+        String senhaObjeto = senha != null ? senha : "";
+        return new Cliente(cpf, nome, cartao, id, senhaObjeto, email, motorista);
+    }
+
+    private static LocalDate valorData(String digitado, String campo, LocalDate atual) {
+        LocalDate d = data(digitado, campo);
+        return d != null ? d : atual;
+    }
+
+    private static void validarEmail(String email) {
+        if (email == null || !email.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) {
+            throw new IllegalArgumentException("E-mail inválido.");
+        }
+    }
+}
