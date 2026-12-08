@@ -26,6 +26,21 @@ final class Fixtures {
         return d;
     }
 
+    static DadosFuncionario funcionario(String cpf, String id) {
+        DadosFuncionario d = new DadosFuncionario();
+        d.cpf = cpf;
+        d.nome = "Funcionário " + id;
+        d.numeroCartao = "4111111111111111";
+        d.id = id;
+        d.senha = "123";
+        d.email = id + "@email.com";
+        d.cargo = "Atendente";
+        d.endereco = "Av. Maracanã, 229";
+        d.salario = "2500";
+        d.filialCnpj = FILIAL_PRINCIPAL;
+        return d;
+    }
+
     static String hoje() {
         return Entrada.formatar(LocalDate.now());
     }

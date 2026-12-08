@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dao.BancoException;
 import dao.Conexao;
+import dao.FuncionarioDAO;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import model.Cliente;
@@ -221,5 +222,90 @@ class UsuarioControllerTest {
         DadosCliente validadePassada = Fixtures.cliente("22222222222", "joao");
         validadePassada.motoristaValidadeCnh = Entrada.formatar(LocalDate.now().minusDays(1));
         assertThrows(IllegalArgumentException.class, () -> usuarios.cadastrarCliente(validadePassada));
+    }
+
+    @Test
+    void funcionarioAdicionadoGravaNoBancoEFazLogin() {
+        usuarios.login("adm", "adm");
+        usuarios.adicionarFuncionario(Fixtures.funcionario("44444444444", "carla"));
+
+        assertEquals(2, usuarios.listarFuncionarios().size());
+        FuncionarioDAO.Registro salvo = usuarios.buscarFuncionario("44444444444");
+        assertEquals("Atendente", salvo.cargo());
+        assertEquals(Fixtures.FILIAL_PRINCIPAL, salvo.filialCnpj());
+        assertEquals(2500.0, salvo.salario());
+
+        usuarios.logoff();
+        assertEquals(UsuarioController.TipoUsuario.FUNCIONARIO, usuarios.login("carla", "123"));
+        assertEquals(UsuarioController.TipoUsuario.FUNCIONARIO, usuarios.login("44444444444", "123"));
+    }
+
+    @Test
+    void funcionarioNaoRepeteCpfNemLoginDeClientesOuFuncionarios() {
+        usuarios.cadastrarCliente(Fixtures.cliente("11111111111", "maria"));
+        usuarios.adicionarFuncionario(Fixtures.funcionario("44444444444", "carla"));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> usuarios.adicionarFuncionario(Fixtures.funcionario("11111111111", "outro")));
+        assertThrows(IllegalArgumentException.class,
+                () -> usuarios.adicionarFuncionario(Fixtures.funcionario("44444444444", "outro")));
+        assertThrows(IllegalArgumentException.class,
+                () -> usuarios.adicionarFuncionario(Fixtures.funcionario("55555555555", "maria")));
+        assertThrows(IllegalArgumentException.class,
+                () -> usuarios.adicionarFuncionario(Fixtures.funcionario("55555555555", "adm")));
+        assertThrows(IllegalArgumentException.class,
+                () -> usuarios.cadastrarCliente(Fixtures.cliente("44444444444", "novo")));
+    }
+
+    @Test
+    void funcionarioComDadosInvalidosEhRecusado() {
+        DadosFuncionario cpfCurto = Fixtures.funcionario("123", "carla");
+        assertThrows(IllegalArgumentException.class, () -> usuarios.adicionarFuncionario(cpfCurto));
+
+        DadosFuncionario semCargo = Fixtures.funcionario("44444444444", "carla");
+        semCargo.cargo = "";
+        assertThrows(IllegalArgumentException.class, () -> usuarios.adicionarFuncionario(semCargo));
+
+        DadosFuncionario salarioNegativo = Fixtures.funcionario("44444444444", "carla");
+        salarioNegativo.salario = "-10";
+        assertThrows(IllegalArgumentException.class, () -> usuarios.adicionarFuncionario(salarioNegativo));
+
+        DadosFuncionario filialInexistente = Fixtures.funcionario("44444444444", "carla");
+        filialInexistente.filialCnpj = "99.999.999/0001-99";
+        assertThrows(IllegalArgumentException.class, () -> usuarios.adicionarFuncionario(filialInexistente));
+
+        assertTrue(usuarios.listarFuncionarios().stream().noneMatch(f -> f.cpf().equals("44444444444")));
+    }
+
+    @Test
+    void editarFuncionarioMantemCamposEmBrancoEAtualizaSenha() {
+        usuarios.adicionarFuncionario(Fixtures.funcionario("44444444444", "carla"));
+        DadosFuncionario alteracao = new DadosFuncionario();
+        alteracao.cargo = "Gerente";
+        alteracao.senha = "nova";
+        alteracao.filialCnpj = Fixtures.FILIAL_BARRA;
+
+        usuarios.editarFuncionario("44444444444", alteracao);
+
+        FuncionarioDAO.Registro salvo = usuarios.buscarFuncionario("44444444444");
+        assertEquals("Gerente", salvo.cargo());
+        assertEquals("Funcionário carla", salvo.nome());
+        assertEquals("carla@email.com", salvo.email());
+        assertEquals(Fixtures.FILIAL_BARRA, salvo.filialCnpj());
+        assertThrows(IllegalArgumentException.class, () -> usuarios.login("carla", "123"));
+        assertEquals(UsuarioController.TipoUsuario.FUNCIONARIO, usuarios.login("carla", "nova"));
+    }
+
+    @Test
+    void removerFuncionarioMasNaoOProprioCadastro() {
+        usuarios.adicionarFuncionario(Fixtures.funcionario("44444444444", "carla"));
+        usuarios.login("adm", "adm");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> usuarios.removerFuncionario(usuarios.getFuncionarioLogado().getCpf()));
+
+        usuarios.removerFuncionario("44444444444");
+        assertFalse(usuarios.usuarioCadastrado("carla"));
+        assertThrows(IllegalArgumentException.class, () -> usuarios.removerFuncionario("44444444444"));
     }
 }

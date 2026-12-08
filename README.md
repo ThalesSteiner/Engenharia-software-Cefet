@@ -6,8 +6,8 @@ Sistema de locação de carros **Você-Aluga** em Java, no padrão **MVC**, com 
 
 | Pasta | Camada | O que tem |
 |---|---|---|
-| `src/view` | View | `Reserva.java`: telas em Swing (login, menus do cliente e do funcionário, fluxo de reserva, devolução). **Classe principal (`main`).** |
-| `src/controller` | Controller | `UsuarioController` (login, cadastro, perfil, clientes), `FrotaController` (carros e filiais), `ReservaController` (fluxo de reserva, contratos, NFS, devolução), `Entrada` (converte o texto das telas para datas/números/enums). |
+| `src/view` | View | `Reserva.java`: telas em Swing (login, menus do cliente e do funcionário, cadastros, listagens em tabela com busca, fluxo de reserva, devolução). **Classe principal (`main`).** |
+| `src/controller` | Controller | `UsuarioController` (login, cadastro, perfil, clientes e funcionários), `FrotaController` (carros e filiais), `ReservaController` (fluxo de reserva, contratos, NFS, devolução), `Entrada` (converte o texto das telas para datas/números/enums). |
 | `src/model` | Model | Regras de negócio (Cliente, Carro, Reserva, Contrato, Pagamento, Devolução...). |
 | `src/dao` | Banco | `Conexao` (PostgreSQL/Neon pelo `.env`, ou SQLite local) e um DAO por tabela. As tabelas e os dados iniciais são criados sozinhos na primeira execução. |
 | `test` | Testes | Testes unitários JUnit 5 do Controller e do banco (cada teste usa um banco temporário). |
@@ -33,7 +33,7 @@ Precisa do **JDK 17 ou mais novo** (`java` e `javac` no PATH).
 
 ### Logins
 
-- **Funcionário:** usuário `adm`, senha `adm`
+- **Funcionário:** usuário `adm`, senha `adm`. Outros funcionários são cadastrados na área do funcionário, em *Modificar funcionário*, e entram pelo CPF ou pelo ID.
 - **Cliente:** clique em *Cadastrar* na tela de login. O motorista precisa ter mais de 25 anos e CNH válida até a devolução.
 
 ### Dados iniciais
@@ -47,6 +47,7 @@ Precisa do **JDK 17 ou mais novo** (`java` e `javac` no PATH).
 - CPF do cliente e do motorista, CNH e CPF do gerente: somente 11 dígitos; CNPJ: 14 dígitos.
 - O motorista deve ter mais de 25 anos. A emissão da CNH não pode ser futura, e a validade não pode estar vencida; para reservar, ela deve continuar válida até a devolução.
 - Chassi do carro: 17 caracteres alfanuméricos; placa: 7. O estado do carro é obrigatório ao adicionar ou editar.
+- Funcionário: CPF com 11 dígitos; nome, ID, senha, e-mail e cargo obrigatórios; salário não negativo; filial, se informada, precisa existir. CPF e ID não podem se repetir entre clientes e funcionários, e o funcionário logado não pode remover o próprio cadastro.
 - Não é possível colocar em manutenção um carro alugado. Reservas ainda abertas do carro são canceladas, assim como seus contratos.
 
 ## Testes unitários
@@ -54,7 +55,7 @@ Precisa do **JDK 17 ou mais novo** (`java` e `javac` no PATH).
 - **Windows:** `ProjetoEngenhariadeSoftware/testar.bat`
 - **Linux/macOS:** `./ProjetoEngenhariadeSoftware/testar.sh`
 
-Os testes usam sempre um banco SQLite temporário: nunca mexem no banco do Neon. São 49 testes: login e cadastro, validações de documentos e datas, carros e filiais, fluxo completo de reserva (contrato → pagamento → NFS → estoque), upgrade com a tarifa do grupo pedido, carro indisponível e similares, cancelamento, devolução com imposto de 2% e taxa de outra filial, e persistência ao reabrir o banco.
+Os testes usam sempre um banco SQLite temporário: nunca mexem no banco do Neon. São 54 testes: login e cadastro de clientes e funcionários, validações de documentos e datas, carros e filiais, fluxo completo de reserva (contrato → pagamento → NFS → estoque), upgrade com a tarifa do grupo pedido, carro indisponível e similares, cancelamento, devolução com imposto de 2% e taxa de outra filial, e persistência ao reabrir o banco.
 
 ## Tabelas do banco
 

@@ -7,6 +7,7 @@ import static controller.Entrada.texto;
 
 import dao.ClienteDAO;
 import dao.Conexao;
+import dao.FilialDAO;
 import dao.FuncionarioDAO;
 import java.time.LocalDate;
 import java.util.List;
@@ -19,6 +20,7 @@ public class UsuarioController {
 
     private final ClienteDAO clienteDAO;
     private final FuncionarioDAO funcionarioDAO;
+    private final FilialDAO filialDAO;
 
     private Cliente clienteLogado;
     private Funcionario funcionarioLogado;
@@ -26,6 +28,7 @@ public class UsuarioController {
     public UsuarioController(Conexao conexao) {
         this.clienteDAO = new ClienteDAO(conexao);
         this.funcionarioDAO = new FuncionarioDAO(conexao);
+        this.filialDAO = new FilialDAO(conexao);
     }
 
     public boolean usuarioCadastrado(String login) {
@@ -67,7 +70,7 @@ public class UsuarioController {
     public Cliente cadastrarCliente(DadosCliente dados) {
         String senha = obrigatorio(dados.senha, "Senha");
         Cliente cliente = montarCliente(dados, null, senha);
-        if (clienteDAO.buscarPorCpf(cliente.getCpf()) != null) {
+        if (clienteDAO.buscarPorCpf(cliente.getCpf()) != null || funcionarioDAO.buscarPorCpf(cliente.getCpf()) != null) {
             throw new IllegalArgumentException("Já existe um cliente com o CPF " + cliente.getCpf() + ".");
         }
         if (funcionarioDAO.buscarPorLogin(cliente.getId()) != null || clienteDAO.buscarPorLogin(cliente.getId()) != null) {
@@ -136,6 +139,92 @@ public class UsuarioController {
         Cliente c = clienteDAO.buscarPorCpf(obrigatorio(cpf, "CPF"));
         if (c == null) {
             throw new IllegalArgumentException("Cliente com CPF " + cpf.trim() + " não encontrado.");
+        }
+        return c;
+    }
+
+    public List<FuncionarioDAO.Registro> listarFuncionarios() {
+        return funcionarioDAO.listar();
+    }
+
+    public FuncionarioDAO.Registro buscarFuncionario(String cpf) {
+        FuncionarioDAO.Registro f = funcionarioDAO.buscarPorCpf(obrigatorio(cpf, "CPF"));
+        if (f == null) {
+            throw new IllegalArgumentException("Funcionário com CPF " + cpf.trim() + " não encontrado.");
+        }
+        return f;
+    }
+
+    public Funcionario adicionarFuncionario(DadosFuncionario dados) {
+        String cpf = Entrada.digitos(dados.cpf, "CPF", 11);
+        if (funcionarioDAO.buscarPorCpf(cpf) != null || clienteDAO.buscarPorCpf(cpf) != null) {
+            throw new IllegalArgumentException("O CPF " + cpf + " já está cadastrado.");
+        }
+        String senha = obrigatorio(dados.senha, "Senha");
+        Funcionario f = montarFuncionario(dados, null, cpf, senha);
+        verificarLoginLivre(f.getId(), null);
+        String filial = filialValida(dados.filialCnpj);
+        funcionarioDAO.inserir(f, senha, filial);
+        return f;
+    }
+
+    public Funcionario editarFuncionario(String cpf, DadosFuncionario dados) {
+        FuncionarioDAO.Registro atual = buscarFuncionario(cpf);
+        if (texto(dados.cpf) != null && !texto(dados.cpf).equals(atual.cpf())) {
+            throw new IllegalArgumentException("O CPF do funcionário não pode ser alterado.");
+        }
+        String novaSenha = texto(dados.senha);
+        Funcionario f = montarFuncionario(dados, atual, atual.cpf(), novaSenha == null ? "" : novaSenha);
+        verificarLoginLivre(f.getId(), atual.cpf());
+        String filial = Entrada.vazio(dados.filialCnpj) ? atual.filialCnpj() : filialValida(dados.filialCnpj);
+        funcionarioDAO.atualizar(f, novaSenha, filial);
+        if (funcionarioLogado != null && funcionarioLogado.getCpf().equals(atual.cpf())) {
+            funcionarioLogado = funcionarioDAO.buscarPorLogin(atual.cpf());
+        }
+        return f;
+    }
+
+    public void removerFuncionario(String cpf) {
+        FuncionarioDAO.Registro f = buscarFuncionario(cpf);
+        if (funcionarioLogado != null && funcionarioLogado.getCpf().equals(f.cpf())) {
+            throw new IllegalArgumentException("Você não pode remover o seu próprio cadastro.");
+        }
+        funcionarioDAO.remover(f.cpf());
+    }
+
+    private Funcionario montarFuncionario(DadosFuncionario d, FuncionarioDAO.Registro atual, String cpf,
+                                          String senha) {
+        String nome = obrigatorio(primeiro(d.nome, atual == null ? null : atual.nome()), "Nome");
+        String cartao = primeiro(d.numeroCartao, atual == null ? null : atual.numeroCartao());
+        String id = obrigatorio(primeiro(d.id, atual == null ? null : atual.id()), "ID");
+        String email = obrigatorio(primeiro(d.email, atual == null ? null : atual.email()), "E-mail");
+        validarEmail(email);
+        String cargo = obrigatorio(primeiro(d.cargo, atual == null ? null : atual.cargo()), "Cargo");
+        String endereco = primeiro(d.endereco, atual == null ? null : atual.endereco());
+        double salario = Entrada.vazio(d.salario)
+                ? (atual == null ? 0 : atual.salario())
+                : Entrada.decimal(d.salario, "Salário");
+        if (salario < 0) {
+            throw new IllegalArgumentException("O salário não pode ser negativo.");
+        }
+        return new Funcionario(cpf, nome, cartao, id, senha, email, cargo, endereco, salario);
+    }
+
+    private void verificarLoginLivre(String id, String cpfAtual) {
+        Funcionario outroFuncionario = funcionarioDAO.buscarPorLogin(id);
+        Cliente outroCliente = clienteDAO.buscarPorLogin(id);
+        if ((outroFuncionario != null && !outroFuncionario.getCpf().equals(cpfAtual)) || outroCliente != null) {
+            throw new IllegalArgumentException("O ID \"" + id + "\" já está em uso.");
+        }
+    }
+
+    private String filialValida(String cnpj) {
+        String c = texto(cnpj);
+        if (c == null) {
+            return null;
+        }
+        if (filialDAO.listar().stream().noneMatch(f -> f.getCnpj().equals(c))) {
+            throw new IllegalArgumentException("Filial " + c + " não encontrada.");
         }
         return c;
     }
